@@ -30,6 +30,12 @@ def load_control():
     cfg["defend"] = False
     if "defend" in raw:
         cfg["defend"] = bool(raw.get("defend"))
+    plugs = {}
+    raw_plugs = raw.get("plugins") if isinstance(raw, dict) else None
+    if isinstance(raw_plugs, dict):
+        for k,v in raw_plugs.items():
+            plugs[str(k)] = bool(v)
+    cfg["plugins"] = plugs
     muted = {}
     raw_muted = raw.get("muted_until") if isinstance(raw, dict) else None
     if isinstance(raw_muted, dict):
@@ -54,6 +60,12 @@ def save_control(cfg):
             if key in cfg:
                 out[key] = bool(cfg[key])
     out["defend"] = bool(cfg.get("defend", False)) if isinstance(cfg, dict) else False
+    plugs_out = {}
+    raw_plags = cfg.get("plugins") if isinstance(cfg, dict) else None
+    if isinstance(raw_plags, dict):
+        for k, v in raw_plags.items():
+            plugs_out[str(k)] = bool(v)
+    out["plugins"] = plugs_out
     CONTROL_FILE.write_text(
         json.dumps(out, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8"
@@ -130,3 +142,7 @@ def mute_for(cfg, name, minutes):
     muted[name] = end.isoformat()
     cfg["muted_until"] = muted
     return save_control(cfg)
+
+def want_plugin(cfg, pid):
+    plugs = cfg.get("plugins") or {}
+    return bool(plugs.get(pid, False))
