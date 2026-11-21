@@ -80,7 +80,7 @@ def build_honey():
     for event in read_events(limit=800):
         if event.get("kind") != "alert":
             continue
-        msg = event.get("message") or event.get("massage") or ""
+        msg = event.get("message") or ""
         path = str(event.get("path") or "")
         looks_honey = (
             "Trap" in msg
@@ -106,7 +106,7 @@ def build_persistence():
     baseline_entries = None
     watch_seen = False
     for event in events:
-        text = event.get("message") or event.get("massage") or ""
+        text = event.get("message") or ""
         if event.get("kind") == "system":
             if "Persistence watch baseline ready" in text and baseline_entries is None:
                 baseline_entries = event.get("entries")
@@ -179,7 +179,7 @@ def build_files():
     alerts = []
     watch_seen = False
     for event in read_events(limit=1200):
-        text = event.get("message") or event.get("massage") or ""
+        text = event.get("message") or ""
         if event.get("kind") == "system" and "files watch started" in text:
             watch_seen = True
         if event.get("kind") != "alert":
@@ -213,7 +213,7 @@ def build_process():
     corr_alerts = []
     for event in read_events(limit=1200):
         src = event.get("source") or ""
-        text = event.get("massage") or event.get("message") or ""
+        text = event.get("message") or ""
         if event.get("kind") == "system" and "Process watch started" in text:
             if mode is None:
                 mode = event.get("mode")
@@ -251,7 +251,7 @@ def build_network():
     linked = []
     for event in read_events(limit=1200):
         src = event.get("source") or ""
-        text = event.get("massage") or event.get("message") or ""
+        text = event.get("message") or ""
         if event.get("kind") == "system" and "network watch is up" in text:
             if mode is None:
                 mode = event.get("mode")
@@ -296,6 +296,7 @@ def build_control():
         "persistence": False,
         "process": False,
         "network": False,
+        "files": False,
     }
     muted_until = {}
     if HEARTBEAT_FILE.exists():
@@ -320,6 +321,7 @@ def build_control():
         "process": True,
         "network": True,
         "defend": False,
+        "files": True,
     }
     if CONTROL_FILE.exists():
         try:
@@ -339,7 +341,7 @@ def build_control():
     for event in read_events(limit=800):
         if event.get("kind") != "system":
             continue
-        text = (event.get("massage") or event.get("message") or "").lower()
+        text = (event.get("message") or "").lower()
         if (
             text.endswith(" started")
             or text.endswith(" stopped")

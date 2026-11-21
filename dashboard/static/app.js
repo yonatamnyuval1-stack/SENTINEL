@@ -43,11 +43,11 @@ let controlData = null;
 let incidentData = null;
 let pickedIncident = null;
 function msg(event) {
-  return event.message || event.massage || "";
+  return event.message || "";
 }
 
 function detail(event) {
-  const skip = new Set(["time", "kind", "message", "massage"]);
+  const skip = new Set(["time", "kind", "message"]);
   const parts = [];
   for (const [k, v] of Object.entries(event)) {
     if (skip.has(k)) continue;
@@ -441,7 +441,7 @@ function renderControl(){
   const sw = controlData.switches || {};
   const running = controlData.running || {};
   const mutedUntil = controlData.muted_until || {};
-  const names = ["honey", "persistence", "process", "network", "defend"];
+  const names = ["honey", "persistence", "process", "network", "files","defend"];
   const runList = names.filter((n) => !!running[n]).join(" ") || "none";
   controlMeta.textContent =
     "agent: " +
@@ -555,7 +555,7 @@ function renderIncident(){
   incidentList.innerHTML = items
     .map((event, i) =>{
       const on = pickedIncident && pickedIncident.time === event.time
-        && pickedIncident.massage == event.massage;
+        && msg(pickedIncident) == msg(event);
       return (
         '<tr class="row-alert' + (on ? " is-picked" : "") + '" data-ix="' + i + '">' +
         "<td>" +

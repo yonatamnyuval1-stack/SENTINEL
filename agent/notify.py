@@ -14,7 +14,7 @@ _OK = {
 def _clean(text):
     return str(text or "").replace("'", " ").replace("'", " ").replace("\n", "")[:120]
 
-def maybe_toast(kind,massage,source=""):
+def maybe_toast(kind,message,source=""):
     global _last
     src = source
     if kind != "alert":
@@ -26,9 +26,9 @@ def maybe_toast(kind,massage,source=""):
         return
     _last = now
     title = _clean("SENTINEL")
-    body = _clean(massage)
+    body = _clean(message)
     if src:
-        body = _clean(src + ":"+ massage)
+        body = _clean(src + ":"+ message)
     ps = (
         "Add-Type -AssemblyName System.Windows.Forms; "
         "Add-Type -AssemblyName System.Drawing; "

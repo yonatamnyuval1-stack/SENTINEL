@@ -26,12 +26,14 @@ def main():
         "persistence": True,
         "process": True,
         "network": True,
+        "files": True,
     }
     parts = {
         "honey": honey,
         "persistence": persist,
         "process": process,
         "network": network,
+        "files": files,
     }
     try:
         while True:

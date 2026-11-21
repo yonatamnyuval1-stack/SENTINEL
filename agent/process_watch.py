@@ -158,13 +158,13 @@ def _event_ts(event):
 def _event_blob(event):
     parts = [
         event.get("path"),
-        evnet.get("entry"),
+        event.get("entry"),
         event.get("value"),
         event.get("old"),
         event.get("new"),
         event.get("process"),
         event.get("dest"),
-        event.get("massage") or event.get("message"),
+        event.get("message"),
     ]
     return " ".join(str(p) for p in parts if p).lower().replace("/","\\")
 
@@ -219,7 +219,7 @@ def recent_related_alerts(window_seconds):
         if _event_ts(event) < cutoff:
             continue
         src = str(event.get("source") or "")
-        msg = str(event.get("message") or event.get("massage") or "")
+        msg = str(event.get("message") or "")
         related = False
         tag = ""
         if src == "persistence":
@@ -231,7 +231,7 @@ def recent_related_alerts(window_seconds):
         if related:
             hits.append({
                 "tag": tag,
-                "massage": msg, 
+                "message": msg, 
                 "source": src, 
                 "blob": _event_blob(event),
                 })

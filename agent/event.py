@@ -8,17 +8,17 @@ EVENTS_FILE = DATA_DIR / "events.jsonl"
 def ensure_data_dir():
     DATA_DIR.mkdir(parents = True, exist_ok = True)
 
-def log_event(kind,massage, **extra):
+def log_event(kind,message, **extra):
     ensure_data_dir()
 
     event = {
         "time": datetime.now(timezone.utc).isoformat(),
         "kind": kind,
-        "massage": massage,
+        "message": message,
     }
     event.update(extra)
     with EVENTS_FILE.open("a", encoding="utf-8") as f:
         f.write(json.dumps(event, ensure_ascii=False) + "\n")
-    print(f"[{event['kind']}] {event['massage']}")
-    maybe_toast(event["kind"], event["massage"], event.get("source") or "")
+    print(f"[{event['kind']}] {event['message']}")
+    maybe_toast(event["kind"], event["message"], event.get("source") or "")
     return event

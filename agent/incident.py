@@ -14,7 +14,7 @@ def _ts(event):
 
 def _tag(event):
     src = str(event.get("source") or "")
-    msg = str(event.get("massage") or "")
+    msg = str(event.get("message") or "")
     if src == "persistence":
         return "persistence"
     if src in ("windows_audit", "honeyfiles") or "trap" in msg or "honey" in msg.lower():
@@ -29,7 +29,7 @@ def _tag(event):
 
 def _line(event):
     tag = _tag(event) or "?"
-    msg = str(event.get("massage") or event.get("message") or "")
+    msg = str(event.get("message") or "")
     bits = [tag + ": " + msg]
     if event.get("image"):
         bits.append("image: "+ str(event.get("image")))

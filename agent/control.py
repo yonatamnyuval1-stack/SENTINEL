@@ -8,7 +8,8 @@ DEFAULTS = {
     "honey": True,
     "persistence": True,
     "process": True,
-    "network": True
+    "network": True,
+    "files": True
 }
 
 def load_control():
@@ -70,6 +71,7 @@ def bump_heartbeat(running=None):
             "persistence": bool(running.get("persistence")),
             "process": bool(running.get("process")),
             "network": bool(running.get("network")),
+            "files": bool(running.get("files")),
         }
     HEARTBEAT_FILE.write_text(
         json.dumps(payload, ensure_ascii=False) + "\n",

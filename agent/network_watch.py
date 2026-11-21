@@ -323,7 +323,7 @@ def _read_recent_hits(window_seconds):
                             event.get("process"),
                             event.get("path"),
                             event.get("entry"),
-                            event.get("massage") or event.get("message")
+                            event.get("message")
                         )
                         if x
                     ).lower(),
