@@ -32,6 +32,10 @@ const panelFiles = document.getElementById("panel-files")
 const filesMeta = document.getElementById("files-meta")
 const filesRows = document.getElementById("files-rows")
 const filesAlerts = document.getElementById("files-alerts")
+const panelPlugins = document.getElementById("panel-plugins")
+const pluginsMeta = document.getElementById("plugins-meta")
+const pluginsRows = document.getElementById("plugins-rows")
+let pluginsData = null;
 let view = "logs"; 
 let events = [];
 let honey = null;
@@ -416,6 +420,64 @@ async function setSwitch(name, value) {
   refresh();
 }
 
+async function setPlugins(id,value) {
+  const body = {plugins: {}};
+  body.plugins[id] = value;
+  try{
+    await fetch("/api/control",{
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body),
+    });
+  } catch(err){
+    statusLine.textContent = "plugin toggle failed";
+  }
+  refresh();
+}
+
+function renderPlugins() {
+  if (!pluginsData || !pluginsData.ok){
+    pluginsMeta.textContent = "no plugins data";
+    pluginsRows.innerHTML = "";
+    return;
+  }
+  const items = pluginsData.items || [];
+  pluginsMeta.textContent = 
+    items.length ? items.length + "plugin(s) found": "no plugins installed yet";
+  if (!items.length){
+    pluginsRows.innerHTML = 
+      '<div class="empty"> drop a folder into agent/plugin to see it here</div>';
+    return;
+  }
+  if (items.length){
+    pluginsRows.innerHTML = items
+      .map((p) => {
+        return(
+          '<div class="control-row">' +
+          "<label>" + 
+          '<input type="checkbox" data-plugin="' +
+          esc(p.id)+
+          '"' +
+          (p.on ? " checked":"")+
+          ">" +
+          esc(p.name || p.id) + 
+          "</label>" +
+          "<div>" +
+          esc(p.about || "") +
+          (p.version ? "  v" + esc(p.version) : "" ) +
+          "</div>" +
+          "</div>"
+        );
+      })
+      .join("");
+    pluginsRows.querySelectorAll("input[data-plugin]").forEach((el)=>{
+      el.addEventListener("change",()=>{
+        setPlugins(el.getAttribute("data-plugin"),el.checked);
+      });
+    });
+  }
+}
+
 async function muteFor(name, minutes) {
   const body = { mute_minutes: {} };
   body.mute_minutes[name] = minutes;
@@ -683,8 +745,9 @@ function render() {
     process: "Process",
     network: "Network",
     control: "Control",
-    incidents: "incidents",
-    files: "files",
+    incidents: "Incidents",
+    files: "Files",
+    plugins: "Plugins",
   };
   viewTitle.textContent = titles[view] || "Logs";
   const showHoney = view === "honey";
@@ -694,9 +757,10 @@ function render() {
   const showControl = view === "control";
   const showIncident = view === "incidents";
   const showFiles = view === "files";
+  const showPlugins = view === "plugins";
   panelLogs.classList.toggle(
     "hidden",
-    showHoney || showPersist || showProcess || showNetwork || showControl || showIncident || showFiles
+    showHoney || showPersist || showProcess || showNetwork || showControl || showIncident || showFiles || showPlugins
   );
   panelHoney.classList.toggle("hidden", !showHoney);
   panelPersist.classList.toggle("hidden", !showPersist);
@@ -705,6 +769,7 @@ function render() {
   panelControl.classList.toggle("hidden", !showControl);
   panelIncidents.classList.toggle("hidden", !showIncident);
   panelFiles.classList.toggle("hidden", !showFiles);
+  panelPlugins.classList.toggle("hidden", !showPlugins);
   if (showHoney) {
     renderHoney();
   } else if(showPersist){
@@ -718,7 +783,9 @@ function render() {
   } else if(showIncident){
     renderIncident();
   } else if(showFiles){
-  } 
+  } else if(showPlugins){
+    renderPlugins();
+  }
   else {
     renderLogs();
   }
@@ -734,7 +801,7 @@ function setView(next) {
 
 async function refresh() {
   try {
-    const [evRes, honeyRes, persistRes, processRes, networkRES, controlRES, incidentRES,filesRES] = await Promise.all([
+    const [evRes, honeyRes, persistRes, processRes, networkRES, controlRES, incidentRES,filesRES,pluginRES] = await Promise.all([
       fetch("/api/events?limit=500", { cache: "no-store" }),
       fetch("/api/honey", { cache: "no-store" }),
       fetch("/api/persistence", { cache: "no-store"}),
@@ -743,6 +810,7 @@ async function refresh() {
       fetch("/api/control", { cache: "no-store"}),
       fetch("/api/incident", { cache: "no-store"}),
       fetch("/api/files", { cache: "no-store"}),
+      fetch("/api/plugin", { cache: "no-store"}),
     ]);
     const data = await evRes.json();
     events = data.events || [];
@@ -753,6 +821,7 @@ async function refresh() {
     controlData = await controlRES.json();
     incidentData = await incidentRES.json();
     filesData = await filesRES.json();
+    pluginsData = await pluginRES.json();
     statusLine.textContent = "";
     render();
   } catch (err) {

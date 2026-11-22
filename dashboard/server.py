@@ -11,6 +11,7 @@ NETWORK_BASELINE = ROOT.parent / "agent" / "data" / "network_baseline.json"
 CONTROL_FILE =  ROOT.parent / "agent" / "data" / "control.json"
 HEARTBEAT_FILE = ROOT.parent / "agent" / "data" / "agent_heartbeat.json"
 FILES_JSON = ROOT.parent / "agent" / "files.json"
+PLUGINS_DIR = ROOT.parent / "agent" / "plugins"
 FILES_BASELINE = ROOT.parent / "agent" / "data" / "files_baseline.json"
 HOST = "127.0.0.1"
 PORT = 8787
@@ -360,6 +361,40 @@ def build_control():
         "running": running,
         "muted_until": muted_until,
     }
+def build_plugins():
+    items = []
+    enabled = {}
+    if CONTROL_FILE.exists():
+        try:
+            raw = json.loads(CONTROL_FILE.read_text(encoding="utf-8"))
+            if isinstance(raw, dict) and isinstance(raw.get("plugins"),dict):
+                for k,v in raw["plugins"].items():
+                    enabled[str(k)] = bool(v)
+        except (OSError,json.JSONDecodeError):
+            pass
+    if PLUGINS_DIR.is_dir():
+        for folder in sorted(PLUGINS_DIR.iterdir()):
+            if not folder.is_dir():
+                continue
+            meta = folder / "plugin.json"
+            if not meta.exists():
+                continue
+            try:
+                info = json.loads(meta.read_text(encoding="utf-8"))
+            except (OSError,json.JSONDecodeError):
+                continue
+            if not isinstance(info, dict):
+                continue
+            pid = str(info.get("id")or folder.name)
+            items.append({
+                "id":pid,
+                "name": str(info.get("name")or pid),
+                "about": str(info.get("about")or ""),
+                "version": str(info.get("version")or "0.1"),
+                "on": bool(enabled.get(pid,False))
+            })
+    return{"ok":True,"count":len(items),"items":items}
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(STATIC_DIR), **kwargs)
@@ -387,10 +422,13 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(build_incident())
         if parsed.path == "/api/files":
             return self._json(build_files())
+        if parsed.path == "/api/plugin":
+            return self._json(build_plugins())
         if parsed.path == "/":
             self.path = "/index.html"
         return super().do_GET()
     def do_POST(self):
+        old_plugins = {}
         parsed = urlparse(self.path)
         if parsed.path != "/api/control":
             self.send_error(404)
@@ -408,11 +446,19 @@ class Handler(SimpleHTTPRequestHandler):
             "process": True,
             "network": True,
             "defend": False,
+            "files": True,
         }
         if CONTROL_FILE.exists():
             try:
                 old = json.loads(CONTROL_FILE.read_text(encoding = "utf-8"))
                 if isinstance(old, dict):
+                    old_plugins = {}
+                    if isinstance(old.get("plugins"),dict):
+                        for k,v in old["plugins"].items():
+                            old_plugins[str(k)] = bool(v)
+                    if isinstance(raw.get("plugins"), dict):
+                        for k,v in raw["plugins"].items():
+                            old_plugins[str(k)] = bool(v)
                     for key in switches:
                         if key in old:
                             switches[key] = bool(old[key])
@@ -427,6 +473,9 @@ class Handler(SimpleHTTPRequestHandler):
             for key in switches:
                 if key in raw:
                     switches[key] = bool(raw[key])
+            if isinstance(raw.get("plugins"), dict):
+                for k, v in raw["plugins"].items():
+                    old_plugins[str(k)] = bool(v)
             mute_minutes = raw.get("mute_minutes")
             if isinstance(mute_minutes, dict):
                 from datetime import datetime, timedelta, timezone
@@ -444,6 +493,7 @@ class Handler(SimpleHTTPRequestHandler):
         CONTROL_FILE.parent.mkdir(parents=True, exist_ok=True)
         payload = dict(switches)
         payload["muted_until"] = muted_until
+        payload["plugins"] = old_plugins
         CONTROL_FILE.write_text(
             json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
             encoding = "utf-8",
