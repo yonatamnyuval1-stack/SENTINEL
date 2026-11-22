@@ -20,6 +20,7 @@
         <button type="button" class="nav-item" data-view="control">Control</button>
         <button type="button" class="nav-item" data-view="incidents">Incidents</button>
         <button type="button" class="nav-item" data-view="files">Files</button>
+        <button type="button" class="nav-item" data-view="plugins">Plugins</button>
       </nav>
     </aside>
     <section class="main">
@@ -133,7 +134,6 @@
           </tbody>
         </table>
       </div>
-      <button type="button" class="nav-item" data-view="plugins">Plugins</button>
       <div id="panel-process" class="hidden">
         <div class="honey-meta" id="process-meta">—</div>
         <h2 class="block-title">Process alerts</h2>
@@ -241,8 +241,30 @@
 </div>
 <div id="panel-plugins" class="hidden">
   <div class="honey-meta" id="plugins-meta">—</div>
-  <h2 class="block-title">installed addons</h2>
+  <h2 class="block-title">
+    installed addons
+    <button type="button" id="plugins-add-btn" class="plugins-add-btn">+</button>
+  </h2>
   <div id="plugins-rows"></div>
+<div class="plugins-add-wrap">
+  <div id="plugins-catalog" class="hidden">
+    <h2 class="block-title">add an addon</h2>
+    <table class="log-table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>About</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="plugins-catalog-rows">
+        <tr>
+          <td colspan="3" class="empty">Nothing to add yet.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
 </div>
     </section>
   </div>

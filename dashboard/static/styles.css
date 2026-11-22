@@ -199,3 +199,35 @@ body{
 .log-table tr.is-picked td{
   background: #e8e8e8;
 }
+.plugins-add-wrap{
+  margin-top:16px ;
+}
+.plugins-add-btn{
+  width: 44px;
+  height: 36px;
+  border: 1px solid #888;
+  background: #eee;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 8px;
+}
+.plugins-add-btn:hover{
+  background:#ddd ;
+}
+.plugins-head{
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.plugins-head .block-title{
+  margin: 0;
+  width: auto;
+  display: inline-block;
+}

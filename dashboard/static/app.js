@@ -35,6 +35,8 @@ const filesAlerts = document.getElementById("files-alerts")
 const panelPlugins = document.getElementById("panel-plugins")
 const pluginsMeta = document.getElementById("plugins-meta")
 const pluginsRows = document.getElementById("plugins-rows")
+const pluginsAddBtn = document.getElementById("plugins-add-btn")
+const pluginsCatalog = document.getElementById("plugins-catalog")
 let pluginsData = null;
 let view = "logs"; 
 let events = [];
@@ -437,19 +439,22 @@ async function setPlugins(id,value) {
 
 function renderPlugins() {
   if (!pluginsData || !pluginsData.ok){
+    pluginsMeta.classList.remove("hidden");
     pluginsMeta.textContent = "no plugins data";
     pluginsRows.innerHTML = "";
     return;
   }
   const items = pluginsData.items || [];
-  pluginsMeta.textContent = 
-    items.length ? items.length + "plugin(s) found": "no plugins installed yet";
   if (!items.length){
+    pluginsMeta.classList.remove("hidden");
+    pluginsMeta.textContent = "no plugins installed yet."
     pluginsRows.innerHTML = 
       '<div class="empty"> drop a folder into agent/plugin to see it here</div>';
     return;
   }
   if (items.length){
+    pluginsMeta.classList.add("hidden");
+    pluginsMeta.textContent = "";
     pluginsRows.innerHTML = items
       .map((p) => {
         return(
@@ -831,5 +836,10 @@ async function refresh() {
 navItems.forEach((btn) => {
   btn.addEventListener("click", () => setView(btn.getAttribute("data-view")));
 });
+if (pluginsAddBtn && pluginsCatalog) {
+  pluginsAddBtn.addEventListener("click", () => {
+    pluginsCatalog.classList.toggle("hidden");
+  });
+}
 refresh();
 setInterval(refresh, 2000);
