@@ -418,7 +418,7 @@ async function setSwitch(name, value) {
       body: JSON.stringify(body),
     });
   } catch(err) {
-    statusLine.textContent = "control post failed";
+    statusLine.textContent = "cannot reach server";
   }
   refresh();
 }
@@ -450,7 +450,7 @@ function renderPlugins() {
     pluginsMeta.classList.remove("hidden");
     pluginsMeta.textContent = "no plugins installed yet."
     pluginsRows.innerHTML = 
-      '<div class="empty"> drop a folder into agent/plugin to see it here</div>';
+      '<div class="empty"> drop a folder into agent/plugins to see it here</div>';
     return;
   }
   if (items.length){
@@ -805,29 +805,40 @@ function setView(next) {
   render();
 }
 
+async function getJson(url) {
+  try {
+    const res = await fetch(url, {cache: "no-store"})
+    return await res.json();
+  } catch (err){
+    return null;
+  }
+}
 async function refresh() {
   try {
-    const [evRes, honeyRes, persistRes, processRes, networkRES, controlRES, incidentRES,filesRES,pluginRES] = await Promise.all([
-      fetch("/api/events?limit=500", { cache: "no-store" }),
-      fetch("/api/honey", { cache: "no-store" }),
-      fetch("/api/persistence", { cache: "no-store"}),
-      fetch("/api/process", { cache: "no-store"}),
-      fetch("/api/network", { cache: "no-store"}),
-      fetch("/api/control", { cache: "no-store"}),
-      fetch("/api/incident", { cache: "no-store"}),
-      fetch("/api/files", { cache: "no-store"}),
-      fetch("/api/plugin", { cache: "no-store"}),
+    const [evData, honeyData, persistData, processRaw, networkRaw, controlRaw, incidentRaw,filesRaw,pluginRaw] = await Promise.all([
+      getJson("/api/events?limit=500"),
+      getJson("/api/honey"),
+      getJson("/api/persistence"),
+      getJson("/api/process"),
+      getJson("/api/network"),
+      getJson("/api/control"),
+      getJson("/api/incident"),
+      getJson("/api/files"),
+      getJson("/api/plugin"),
     ]);
-    const data = await evRes.json();
-    events = data.events || [];
-    honey = await honeyRes.json();
-    persist = await persistRes.json();
-    processData = await processRes.json();
-    networkData = await networkRES.json();
-    controlData = await controlRES.json();
-    incidentData = await incidentRES.json();
-    filesData = await filesRES.json();
-    pluginsData = await pluginRES.json();
+    if (!evData) {
+      statusLine.textContent = "cannot reach server";
+      return;
+    }
+    events = evData.events || [];
+    if (honeyData) honey = honeyData;
+    if (persistData) persist = persistData;
+    if (processRaw) processData = processRaw;
+    if (networkRaw) networkData = networkRaw;
+    if (controlRaw) controlData = controlRaw;
+    if (incidentRaw) incidentData = incidentRaw;
+    if (filesRaw) filesData = filesRaw;
+    if (pluginRaw) pluginsData = pluginRaw;
     statusLine.textContent = "";
     render();
   } catch (err) {
@@ -855,4 +866,4 @@ if (pluginsCatalog) {
   });
 }
 refresh();
-setInterval(refresh, 2000);
+setInterval(refresh, 3000);

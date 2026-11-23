@@ -34,7 +34,7 @@
           <tr>
             <th>Time</th>
             <th>Kind</th>
-            <th>Massage</th>
+            <th>Message</th>
             <th>Detail</th>
           </tr>
         </thead>
@@ -78,7 +78,7 @@
           <thead>
             <tr>
               <th>Time</th>
-              <th>Massage</th>
+              <th>Message</th>
               <th>Who / what</th>
             </tr>
           </thead>
@@ -94,7 +94,7 @@
           <thead>
             <tr>
               <th>Time</th>
-              <th>Massage</th>
+              <th>Message</th>
               <th>Entry</th>
               <th>Detail</th>
             </tr>
@@ -124,7 +124,7 @@
           <thead>
             <tr>
               <th>Time</th>
-              <th>Massage</th>
+              <th>Message</th>
               <th>Path</th>
               <th>Detail</th>
             </tr>
@@ -141,7 +141,7 @@
           <thead>
             <tr>
               <th>Time</th>
-              <th>Massage</th>
+              <th>Message</th>
               <th>Image</th>
               <th>Details</th>
             </tr>
@@ -155,7 +155,7 @@
     <thead>
       <tr>
         <th>Time</th>
-        <th>Massage</th>
+        <th>Message</th>
         <th>Related</th>
         <th>Detail</th>
       </tr>
@@ -172,7 +172,7 @@
     <thead>
       <tr>
         <th>Time</th>
-        <th>Massage</th>
+        <th>Message</th>
         <th>Remote</th>
         <th>Detail</th>
       </tr>
@@ -186,7 +186,7 @@
     <thead>
       <tr>
         <th>Time</th>
-        <th>Massage</th>
+        <th>Message</th>
         <th>Remote</th>
         <th>Detail</th>
       </tr>
@@ -203,7 +203,7 @@
     <thead>
       <tr>
         <th>Time</th>
-        <th>Massage</th>
+        <th>Message</th>
         <th>Related</th>
         <th>Image</th>
       </tr>
@@ -229,7 +229,7 @@
           <tr>
             <th>Time</th>
             <th>Kind</th>
-            <th>Massage</th>
+            <th>Message</th>
           </tr>
         </thead>
         <tbody id="control-log">
@@ -243,7 +243,7 @@
   <div class="honey-meta" id="plugins-meta">—</div>
   <h2 class="block-title">
     installed addons
-    <button type="button" id="plugins-add-btn" class="plugins-add-btn">+</button>
+    <button type="button" id="plugins-add-btn" class="plugins-add-btn" onclick="var e=document.getElementById('plugins-catalog'); var b=e.querySelector('.plugins-modal-box'); e.classList.remove('hidden'); e.style.display='block'; e.style.position='fixed'; e.style.left='0'; e.style.top='0'; e.style.width='100%'; e.style.height='100vh'; e.style.zIndex='99999'; e.style.background='rgba(0,0,0,0.45)'; b.style.position='absolute'; b.style.left='10%'; b.style.top='10%'; b.style.width='80%'; b.style.height='80%'; b.style.background='#fff'; b.style.border='1px solid #bdbdbd'; b.style.padding='12px'; b.style.overflow='auto';">+</button>
   </h2>
   <div id="plugins-rows"></div>
 </div>
@@ -251,9 +251,9 @@
   </div>
   <div id="plugins-catalog" class="plugins-modal hidden">
   <div class="plugins-modal-box">
-    <div class="plugins-modal-bar">
-      <h2 class="block-title">Add an addon</h2>
-      <button type="button" id="plugins-catalog-close" class="plugins-modal-x">X</button>
+    <div class="plugins-modal-bar" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #bdbdbd;">
+      <h2 class="block-title" style="margin:0;">Add an addon</h2>
+      <button type="button" id="plugins-catalog-close" class="plugins-modal-x" style="border:1px solid #8b0000;background:#8b0000;color:#fff;font-weight:bold;font-size:14px;width:28px;height:28px;cursor:pointer;line-height:1;" onclick="var e=document.getElementById('plugins-catalog'); e.classList.add('hidden'); e.style.display='none';">X</button>
     </div>
     <table class="log-table">
       <thead>
