@@ -37,6 +37,7 @@ const pluginsMeta = document.getElementById("plugins-meta")
 const pluginsRows = document.getElementById("plugins-rows")
 const pluginsAddBtn = document.getElementById("plugins-add-btn")
 const pluginsCatalog = document.getElementById("plugins-catalog")
+const pluginsCatalogClose = document.getElementById("plugins-catalog-close")
 let pluginsData = null;
 let view = "logs"; 
 let events = [];
@@ -838,7 +839,19 @@ navItems.forEach((btn) => {
 });
 if (pluginsAddBtn && pluginsCatalog) {
   pluginsAddBtn.addEventListener("click", () => {
-    pluginsCatalog.classList.toggle("hidden");
+    pluginsCatalog.classList.remove("hidden");
+  });
+}
+if (pluginsCatalogClose && pluginsCatalog){
+  pluginsCatalogClose.addEventListener("click", () => {
+    pluginsCatalog.classList.add("hidden");
+  });
+}
+if (pluginsCatalog) {
+  pluginsCatalog.addEventListener("click", (ev) => {
+    if (ev.target === pluginsCatalog) {
+      pluginsCatalog.classList.add("hidden");
+    }
   });
 }
 refresh();

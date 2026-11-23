@@ -231,3 +231,55 @@ body{
   width: auto;
   display: inline-block;
 }
+.plugins-modal{
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.3);
+  z-index: 999;
+  position: fixed;
+}
+.plugins-modal.hidden{
+  display: none;
+}
+.plugins-modal-box{
+  position: absolute;
+  left: 10%;
+  top: 10%;
+  width: 80%;
+  height: 80%;
+  background: #fff;
+  border: 1px solid #bdbdbd;
+  padding: 12px 14px;
+  overflow: auto;
+  position: absolute;
+  z-index: 1000;
+}
+.plugins-modal-bar{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #bdbdbd;
+}
+.plugins-modal-bar .block-title{
+  margin: 0;
+}
+.plugins-modal-x{
+  border: 1px solid #8b0000;
+  color: #fff;
+  font-weight: bold;
+  font-size: 14px;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+  line-height: 1;
+  background: #8b0000
+}
+.plugins-modal-x:hover{
+  background: #a40000;
+}
