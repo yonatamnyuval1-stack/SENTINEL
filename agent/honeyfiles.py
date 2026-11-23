@@ -20,6 +20,7 @@ class TrapEventHandler(FileSystemEventHandler):
         super().__init__()
         self.trap_paths = {str(Path(p).resolve()) for p in trap_paths}
         self.traps_by_name = traps_by_name
+
     def _is_trap(self, path):
         if not path:
             return False
