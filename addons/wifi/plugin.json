@@ -1,0 +1,6 @@
+{
+    "id": "wifi",
+    "name": "WIFI",
+    "about": "watches wifi joins, open networks and save profiles",
+    "version": "0.1"
+}
