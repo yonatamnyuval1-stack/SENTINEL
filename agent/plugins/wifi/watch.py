@@ -5,6 +5,7 @@ from event import log_event
 def _wifi_info():
     ssid = ""
     auth = ""
+    cipher = ""
     try:
         out = subprocess.check_output(
             ["netsh","wlan","show","interfaces"],
@@ -13,7 +14,7 @@ def _wifi_info():
             errors="ignore",
         )
     except(OSError,subprocess.CalledProcessError):
-        return "",""
+        return "","",""
     for line in out.splitlines():
         line= line.strip()
         if line.startswith("SSID") and not line.startswith("BSSID"):
@@ -24,7 +25,11 @@ def _wifi_info():
             parts = line.split(":",1)
             if len(parts) == 2:
                 auth = parts[1].strip()
-    return ssid,auth
+        if line.startswith("Cipher"):
+            parts = line.split(":",1)
+            if len(parts) == 2 and parts[1].strip():
+                cipher = parts[1].strip()
+    return ssid,auth,cipher
 
 def _is_weak(auth):
     a = (auth or "").lower()
@@ -33,6 +38,14 @@ def _is_weak(auth):
     if "open" in a:
         return True
     if a == "none" or a.startswith("wep"):
+        return True
+    return False
+
+def _is_weak_cipher(cipher):
+    c = (cipher or "").lower()
+    if not c:
+        return False
+    if "tkip" in c:
         return True
     return False
 
@@ -56,6 +69,52 @@ def _saved_profiles():
             names.add(val.strip())
     return names
 
+def _profile_auth(name):
+    if not name:
+        return "",""
+    auth = ""
+    cipher = ""
+    try:
+        out = subprocess.check_output(
+            ["netsh","wlan","show","profile","name="+name],
+            text=True,
+            encoding="utf-8",
+            errors="ignore",
+        )
+    except (OSError,subprocess.CalledProcessError):
+        return "",""
+    for line in out.splitlines():
+        line = line.strip()
+        if line.startswith("Authentication"):
+            parts = line.split(":",1)
+            if len(parts) == 2:
+                auth =  parts[1].strip()
+        if line.startswith("Cipher"):
+            parts = line.split(":",1)
+            if len(parts) == 2:
+                cipher = parts[1].strip()
+    return auth,cipher
+
+def _hosted_on():
+    try:
+        out = subprocess.check_output(
+            ["netsh","wlan","show","hostednetwork"],
+            text=True,
+            encoding="utf-8",
+            errors="ignore",
+        )
+    except (OSError,subprocess.CalledProcessError):
+        return False
+    for line in out.splitlines():
+        line = line.strip()
+        if not line.lower().startswith("status"):
+            continue
+        parts = line.split(":",1)
+        if len(parts) != 2:
+            continue
+        return parts[1].strip().lower().startswith("started")
+    return False
+
 class Plugin:
     def __init__(self):
         self._stop = threading.Event()
@@ -64,12 +123,21 @@ class Plugin:
         self._warm = False
         self._weak_told = ""
         self._profiles = None
+        self._weak_profs = set()
+        self._cipher_told = ""
+        self._weak_cipher = set()
+        self._hosted = None
+
     def setup(self):
         self._stop.clear()
         self._last = None
         self._warm = False
         self._weak_told = ""
         self._profiles = None
+        self._weak_profs = set()
+        self._cipher_told = ""
+        self._weak_cipher = set()
+        self._hosted = None
         if self._thread and self._thread.is_alive():
             return 
         self._thread = threading.Thread(target=self._loop, daemon=True)
@@ -80,7 +148,7 @@ class Plugin:
         log_event("system","wifi plugin is off",source="wifi")
     def _loop(self):
         while not self._stop.is_set():
-            ssid,auth = _wifi_info()
+            ssid,auth,cipher = _wifi_info()
             if not self._warm:
                 self._last = ssid
                 self._warm = True
@@ -128,4 +196,60 @@ class Plugin:
                         profile=name,
                     )
                 self._profiles = now
+            for name in sorted(now):
+                pauth, pcipher = _profile_auth(name)
+                if name not in self._weak_profs and _is_weak(pauth):
+                    log_event(
+                        "alert",
+                        "wifi saved profiles looks weak: "+name+"("+pauth+")",
+                        source="wifi",
+                        profile=name,
+                        auth=pauth,
+                    )
+                    self._weak_profs.add(name)
+                if name not in self._weak_cipher and _is_weak_cipher(pcipher):
+                    log_event(
+                        "alert",
+                        "wifi saved profiles cipher looks weak: " + name + "("+pcipher+")",
+                        source="wifi",
+                        profile=name,
+                        cipher=pcipher,
+                    )
+                    self._weak_cipher.add(name)
+            self._weak_profs &= now
+            self._weak_cipher &= now
+            if ssid and _is_weak_cipher(cipher) and self._cipher_told != ssid:
+                log_event(
+                    "alert",
+                    "wifi cipher looks weak: "+ ssid + "("+cipher+")",
+                    source="wifi",
+                    ssid=ssid,
+                    cipher=cipher,
+                ) 
+                self._cipher_told = ssid
+            if not ssid:
+                self._cipher_told = ""
+            hosted = _hosted_on()
+            if self._hosted is None:
+                self._hosted = hosted
+                if hosted:
+                    log_event(
+                        "alert",
+                        "wifi hosted network is on",
+                        source="wifi",
+                    )
+            elif hosted != self._hosted:
+                if hosted:
+                    log_event(
+                        "alert",
+                        "wifi hosted network is on",
+                        source="wifi",
+                    )
+                else:
+                    log_event(
+                        "alert",
+                        "wifi hosted network turned off",
+                        source="wifi",
+                    )
+                self._hosted = hosted
             self._stop.wait(8)
