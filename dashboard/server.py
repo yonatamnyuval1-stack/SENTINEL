@@ -13,12 +13,35 @@ HEARTBEAT_FILE = ROOT.parent / "agent" / "data" / "agent_heartbeat.json"
 FILES_JSON = ROOT.parent / "agent" / "files.json"
 PLUGINS_DIR = ROOT.parent / "agent" / "plugins"
 FILES_BASELINE = ROOT.parent / "agent" / "data" / "files_baseline.json"
+ADDONS_DIR = ROOT.parent / "addons"
 HOST = "127.0.0.1"
 PORT = 8787
 def read_events(limit=200):
     if not EVENTS_FILE.exists():
         return []
-    lines = EVENTS_FILE.read_text(encoding="utf-8").splitlines()
+    try:
+        size = EVENTS_FILE.stat().st_size
+    except OSError:
+        return []
+    if size <= 0:
+        return []
+    # Read only a tail chunk — full-file reads of a multi‑MB events.jsonl
+    # stall every /api/* call and freeze the dashboard refresh.
+    want = min(size, max(65536, int(limit) * 512))
+    try:
+        with EVENTS_FILE.open("rb") as f:
+            if size > want:
+                f.seek(size - want)
+                blob = f.read()
+                cut = blob.find(b"\n")
+                if cut != -1:
+                    blob = blob[cut + 1 :]
+            else:
+                blob = f.read()
+        text = blob.decode("utf-8", errors="replace")
+    except OSError:
+        return []
+    lines = text.splitlines()
     events = []
     for line in lines[-limit:]:
         line = line.strip()
@@ -395,9 +418,42 @@ def build_plugins():
             })
     return{"ok":True,"count":len(items),"items":items}
 
+def build_addons():
+    installed=  set()
+    if PLUGINS_DIR.is_dir():
+        for folder in PLUGINS_DIR.iterdir():
+            if folder.is_dir() and (folder/ "plugin.json").exists():
+                installed.add(folder.name.lower())
+    items = []
+    if not ADDONS_DIR.is_dir():
+        return {"ok":True,"count":0,"items":items}
+    for folder in sorted(ADDONS_DIR.iterdir()):
+        if not folder.is_dir():
+            continue
+        meta = folder / "plugin.json"
+        if not meta.exists():
+            continue
+        try:
+            info = json.loads(meta.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(info, dict):
+            continue
+        pid = str(info.get("id") or folder.name)
+        items.append({
+            "id":pid,
+            "name": str(info.get("name") or pid),
+            "about": str(info.get("about") or ""),
+            "version": str(info.get("version") or "0.1"),
+            "installed": pid.lower() in installed or folder.name.lower() in installed,
+        })
+    return {"ok":True,"count":len(items),"items":items}
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(STATIC_DIR), **kwargs)
+    def end_headers(self):
+        self.send_header("Cache-control","no-store")
+        super().end_headers()
     def do_GET(self):
         parsed = urlparse(self.path)
         if parsed.path == "/api/events":
@@ -424,6 +480,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(build_files())
         if parsed.path == "/api/plugin":
             return self._json(build_plugins())
+        if parsed.path == "/api/addons":
+            return self._json(build_addons())
         if parsed.path == "/":
             self.path = "/index.html"
         return super().do_GET()

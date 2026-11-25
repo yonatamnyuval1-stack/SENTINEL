@@ -38,6 +38,8 @@ const pluginsRows = document.getElementById("plugins-rows")
 const pluginsAddBtn = document.getElementById("plugins-add-btn")
 const pluginsCatalog = document.getElementById("plugins-catalog")
 const pluginsCatalogClose = document.getElementById("plugins-catalog-close")
+const pluginsCatalogRows = document.getElementById("plugins-catalog-rows")
+let addonsData = null;
 let pluginsData = null;
 let view = "logs"; 
 let events = [];
@@ -484,6 +486,32 @@ function renderPlugins() {
   }
 }
 
+function renderAddons(){
+  if (!pluginsCatalogRows) return;
+  const items = (addonsData && addonsData.items) || [];
+  if (!items.length){
+    pluginsCatalogRows.innerHTML = 
+      '<tr><td colspan="3" class="empty">Nothing to add yet.</td></tr>';
+    return;
+  }
+  pluginsCatalogRows.innerHTML = items
+    .map((p) =>{
+      const btn = p.installed
+        ? "<span>installed</span>"
+        : '<button type="button" data-addon="' + esc(p.id) + '">install</button>';
+      return (
+        "<tr>" +
+        "<td>" + esc(p.name || p.id) +
+        (p.version ? "v" + esc(p.version) : "") +
+        "</td>"+
+        "<td>" + esc(p.about || "") + "</td>" +
+        "<td>" + btn + "</td>" +
+        "</tr>"
+      );
+    })
+    .join("");
+}
+
 async function muteFor(name, minutes) {
   const body = { mute_minutes: {} };
   body.mute_minutes[name] = minutes;
@@ -808,6 +836,7 @@ function setView(next) {
 async function getJson(url) {
   try {
     const res = await fetch(url, {cache: "no-store"})
+    if (!res.ok) return null;
     return await res.json();
   } catch (err){
     return null;
@@ -815,7 +844,7 @@ async function getJson(url) {
 }
 async function refresh() {
   try {
-    const [evData, honeyData, persistData, processRaw, networkRaw, controlRaw, incidentRaw,filesRaw,pluginRaw] = await Promise.all([
+    const [evData, honeyData, persistData, processRaw, networkRaw, controlRaw, incidentRaw,filesRaw,pluginRaw,addonsRaw] = await Promise.all([
       getJson("/api/events?limit=500"),
       getJson("/api/honey"),
       getJson("/api/persistence"),
@@ -825,6 +854,7 @@ async function refresh() {
       getJson("/api/incident"),
       getJson("/api/files"),
       getJson("/api/plugin"),
+      getJson("/api/addons"),
     ]);
     if (!evData) {
       statusLine.textContent = "cannot reach server";
@@ -839,6 +869,7 @@ async function refresh() {
     if (incidentRaw) incidentData = incidentRaw;
     if (filesRaw) filesData = filesRaw;
     if (pluginRaw) pluginsData = pluginRaw;
+    if (addonsRaw) addonsData = addonsRaw;
     statusLine.textContent = "";
     render();
   } catch (err) {
@@ -851,17 +882,24 @@ navItems.forEach((btn) => {
 if (pluginsAddBtn && pluginsCatalog) {
   pluginsAddBtn.addEventListener("click", () => {
     pluginsCatalog.classList.remove("hidden");
+    pluginsCatalog.style.display = "";
+    getJson("/api/addons").then((raw) => {
+      if (raw) addonsData = raw;
+      renderAddons();
+    });
   });
 }
 if (pluginsCatalogClose && pluginsCatalog){
   pluginsCatalogClose.addEventListener("click", () => {
     pluginsCatalog.classList.add("hidden");
+    pluginsCatalog.style.display = "";
   });
 }
 if (pluginsCatalog) {
   pluginsCatalog.addEventListener("click", (ev) => {
     if (ev.target === pluginsCatalog) {
       pluginsCatalog.classList.add("hidden");
+      pluginsCatalog.style.display = "";
     }
   });
 }

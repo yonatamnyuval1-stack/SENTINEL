@@ -203,17 +203,26 @@ body{
   margin-top:16px ;
 }
 .plugins-add-btn{
-  width: 44px;
-  height: 36px;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  max-width: 24px;
+  min-height: 24px;
+  max-height: 24px;
+  padding: 0;
   border: 1px solid #888;
   background: #eee;
-  font-size: 22px;
-  line-height: 1;
+  font-size: 16px;
+  line-height: 22px;
   cursor: pointer;
   flex-shrink: 0;
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   vertical-align: middle;
-  margin-left: 8px;
+  margin: 0;
+  text-align: center;
+  overflow: hidden;
 }
 .plugins-add-btn:hover{
   background:#ddd ;
