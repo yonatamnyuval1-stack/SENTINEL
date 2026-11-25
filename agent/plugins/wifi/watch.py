@@ -1,5 +1,6 @@
 import subprocess
 import threading
+from incident import maybe_wifi_incident
 from event import log_event
 
 def _wifi_info():
@@ -115,6 +116,31 @@ def _hosted_on():
         return parts[1].strip().lower().startswith("started")
     return False
 
+def _hotspot_on():
+    try:
+        out = subprocess.check_output(
+        [
+            "reg","query",
+            r"HKLM\SOFTWARE\Microsoft\WcmSvc\Tethering",
+            "/v","TetheringOperationalState",
+        ],
+        text=True,
+        encoding="utf-8",
+        errors="ignore",
+        )
+    except (OSError,subprocess.CalledProcessError):
+        return False
+    for line in out.splitlines():
+        line = line.strip()
+        if "TetheringOperationalState" not in line:
+            continue
+        parts = line.split()
+        if not parts:
+            continue
+        val = parts[-1].lower()
+        return val not in ("0x0","0")
+    return False
+
 class Plugin:
     def __init__(self):
         self._stop = threading.Event()
@@ -127,6 +153,7 @@ class Plugin:
         self._cipher_told = ""
         self._weak_cipher = set()
         self._hosted = None
+        self._hotspot = None
 
     def setup(self):
         self._stop.clear()
@@ -138,6 +165,7 @@ class Plugin:
         self._cipher_told = ""
         self._weak_cipher = set()
         self._hosted = None
+        self._hotspot = None
         if self._thread and self._thread.is_alive():
             return 
         self._thread = threading.Thread(target=self._loop, daemon=True)
@@ -252,4 +280,28 @@ class Plugin:
                         source="wifi",
                     )
                 self._hosted = hosted
+            hotspot = _hotspot_on()
+            if self._hotspot is None:
+                self._hotspot = hotspot
+                if hotspot:
+                    log_event(
+                        "alert",
+                        "wifi mobile hotspot is on",
+                        source="wifi",
+                    )
+            elif hotspot != self._hotspot:
+                if hotspot:
+                    log_event(
+                        "alert",
+                        "wifi mobile hotspot is on",
+                        source="wifi",
+                    )
+                else:
+                    log_event(
+                        "alert",
+                        "wifi mobile hotspot turned off",
+                        source="wifi",
+                    )
+                self._hotspot = hotspot
+            maybe_wifi_incident()
             self._stop.wait(8)

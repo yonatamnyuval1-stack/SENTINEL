@@ -23,6 +23,8 @@ def _tag(event):
         return "process"
     if src == "network_tcp":
         return "network"
+    if src == "wifi":
+        return "wifi"
     if src in ("correlation", "network_corr"):
         return "link"
     return ""
@@ -46,6 +48,10 @@ def _line(event):
         bits.append("path=" + str(event.get("path")))
     if event.get("entry"):
         bits.append("entry=" + str(event.get("entry")))
+    if event.get("ssid"):
+        bits.append("ssid="+str(event.get("ssid")))
+    if event.get("profile"):
+        bits.append("profile="+str(event.get("profile")))
     return " | ".join(bits)
 
 def _grab_window(window_seconds, pid=None, image=None):
@@ -83,7 +89,7 @@ def _grab_window(window_seconds, pid=None, image=None):
             same = True
         if img and ev_img and (img == ev_img or (img_name and img_name in ev_img)):
             same = True
-        if tag in ("honey", "persistence", "link"):
+        if tag in ("honey", "persistence", "link", "wifi"):
             same = True
         if not same:
             continue
@@ -132,5 +138,52 @@ def maybe_write_incident(pid, image, score, related,window_seconds=120,why=""):
         related=",".join(tags),
         timeline=timeline,
         window_seconds=int(window_seconds),
+        source="incident",
+    )
+
+def maybe_wifi_incident():
+    key  ="wifi"
+    now = time.time()
+    if now - _last_by_key.get(key,0) < 60:
+        return None
+    if not EVENT_FILE.exists():
+        return None
+    try:
+        lines = EVENT_FILE.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    cutoff = now - 180
+    events = []
+    for line in lines[-400:]:
+        line  = line.strip()
+        if not line:
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if event.get("kind") != "alert":
+            continue
+        if _ts(event) < cutoff:
+            continue
+        if (event.get("source") or "") == "incident":
+            continue
+        if _tag(event) != "wifi":
+            continue
+        events.append(event)
+    if len(events) <2:
+        return None
+    steps = []
+    for ev in events[-10:]:
+        when = ev.get("time") or ""
+        steps.append(when + " " + _line(ev))
+    title = "story: wifi"
+    _last_by_key[key] = now
+    return log_event(
+        "alert",
+        title,
+        related="wifi",
+        timeline = "\n".join(steps),
+        window_seconds=180,
         source="incident",
     )
