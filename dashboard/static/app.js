@@ -441,77 +441,76 @@ async function setPlugins(id,value) {
 }
 
 function renderPlugins() {
-  if (!pluginsData || !pluginsData.ok){
-    pluginsMeta.classList.remove("hidden");
-    pluginsMeta.textContent = "no plugins data";
-    pluginsRows.innerHTML = "";
-    return;
-  }
-  const items = pluginsData.items || [];
-  if (!items.length){
-    pluginsMeta.classList.remove("hidden");
-    pluginsMeta.textContent = "no plugins installed yet."
-    pluginsRows.innerHTML = 
-      '<div class="empty"> drop a folder into agent/plugins to see it here</div>';
-    return;
-  }
-  if (items.length){
+  if (pluginsMeta) {
     pluginsMeta.classList.add("hidden");
     pluginsMeta.textContent = "";
-    pluginsRows.innerHTML = items
-      .map((p) => {
-        return(
-          '<div class="control-row">' +
-          "<label>" + 
-          '<input type="checkbox" data-plugin="' +
-          esc(p.id)+
-          '"' +
-          (p.on ? " checked":"")+
-          ">" +
-          esc(p.name || p.id) + 
-          "</label>" +
-          "<div>" +
-          esc(p.about || "") +
-          (p.version ? "  v" + esc(p.version) : "" ) +
-          "</div>" +
-          "</div>"
-        );
-      })
-      .join("");
-    pluginsRows.querySelectorAll("input[data-plugin]").forEach((el)=>{
-      el.addEventListener("change",()=>{
-        setPlugins(el.getAttribute("data-plugin"),el.checked);
-      });
-    });
   }
-}
+    if (pluginsRows) pluginsRows.innerHTML = "";
+  }
 
 function renderAddons(){
   if (!pluginsCatalogRows) return;
   const items = (addonsData && addonsData.items) || [];
   if (!items.length){
     pluginsCatalogRows.innerHTML = 
-      '<tr><td colspan="3" class="empty">Nothing to add yet.</td></tr>';
+      '<tr><td colspan="4" class="empty">Nothing to add yet.</td></tr>';
     return;
   }
   pluginsCatalogRows.innerHTML = items
     .map((p) =>{
-      const btn = p.installed
-        ? "<span>installed</span>"
-        : '<button type="button" data-addon="' + esc(p.id) + '">install</button>';
+      const cell = p.installed
+        ? '<button type="button" data-addon-remove="' +
+        esc(p.id) +
+        '">Uninstall</button>' 
+        : '<button type="button" data-addon-install="' +
+        esc(p.id) +
+        '">install</button>';
       return (
         "<tr>" +
-        "<td>" + esc(p.name || p.id) +
-        (p.version ? "v" + esc(p.version) : "") +
-        "</td>"+
+        "<td>" + esc(p.name || p.id) + "</td>" +
+        "<td>" + esc(p.version || "") + "</td>" +
         "<td>" + esc(p.about || "") + "</td>" +
-        "<td>" + btn + "</td>" +
+        "<td>" +cell+  "</td>" +
         "</tr>"
       );
     })
     .join("");
+  pluginsCatalogRows.querySelectorAll("button[data-addon-install]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      addonAction("install", btn.getAttribute("data-addon-install"));
+    });
+  });
+  pluginsCatalogRows.querySelectorAll("button[data-addon-remove]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      addonAction("remove", btn.getAttribute("data-addon-remove"));
+    });
+  });
 }
 
+async function addonAction(action,id){
+  if (!id) return;
+  try{
+    const res = await fetch("/api/addons",{
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({action:action,id:id}),
+      cache: "no-store",
+    });
+    const raw = await res.json().catch(() => null);
+    if (!res.ok || !raw || !raw.ok) {
+      statusLine.textContent = 
+        (raw && raw.error) ||
+        ("addon action failed ("+ res.status +")")
+      return;
+    }
+    const fresh = await getJson("/api/addons");
+    if (fresh) addonsData = fresh;
+    renderAddons();
+    refresh(); 
+  } catch(err) {
+    statusLine.textContent = "addon action failed";
+  }
+}
 async function muteFor(name, minutes) {
   const body = { mute_minutes: {} };
   body.mute_minutes[name] = minutes;

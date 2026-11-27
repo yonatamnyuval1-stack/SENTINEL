@@ -1,6 +1,0 @@
-{
-    "id": "wifi",
-    "name": "WIFI",
-    "about": "watches wifi joins, weak auth and cipher, saved profiles, hosted network and mobile hotspot",
-    "version": "0.1"
-}

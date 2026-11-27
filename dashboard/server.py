@@ -1,4 +1,5 @@
 import json
+import shutil
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
@@ -448,6 +449,77 @@ def build_addons():
             "installed": pid.lower() in installed or folder.name.lower() in installed,
         })
     return {"ok":True,"count":len(items),"items":items}
+
+def _safe_addon_id(addon_id):
+    want = str(addon_id or "").strip().lower()
+    if not want or "/" in want or "\\" in want or ".." in want:
+        return ""
+    return want
+
+def _find_addon_dir(addon_id):
+    want = _safe_addon_id(addon_id)
+    if not want or not ADDONS_DIR.is_dir():
+        return None
+    for folder in ADDONS_DIR.iterdir():
+        if not folder.is_dir():
+            continue
+        if folder.name.lower() == want:
+            return folder
+        meta = folder / "plugin.json"
+        if not meta.exists():
+            continue
+        try:
+            info = json.loads(meta.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if isinstance(info,dict) and str(info.get("id") or "").lower() == want:
+            return folder
+    return None
+
+def _find_plugin_dir(addon_id):
+    want = _safe_addon_id(addon_id)
+    if not want or not PLUGINS_DIR.is_dir():
+        return None
+    for folder in PLUGINS_DIR.iterdir():
+        if not folder.is_dir():
+            continue
+        if folder.name.lower() == want:
+            return folder
+        meta = folder / "plugin.json"
+        if not meta.exists():
+            continue
+        try:
+            info = json.loads(meta.read_text(encoding="utf-8"))
+        except (OSError,json.JSONDecodeError):
+            continue
+        if isinstance(info, dict) and str(info.get("id") or "").lower() == want:
+            return folder
+    return None
+
+def install_addon(addon_id):
+    src = _find_addon_dir(addon_id)
+    if src is None:
+        return {"ok": False, "error": "addon not found"}
+    dest = PLUGINS_DIR / src.name
+    if dest.exists():
+        return {"ok": True, "installed": True}
+    try:
+        PLUGINS_DIR.mkdir(parents=True,exist_ok=True)
+        shutil.copytree(src,dest)
+    except OSError as err:
+        return {"ok":False,"error":str(err)}
+    return {"ok": True,"installed": True}
+
+def remove_addon(addon_id):
+    dest = _find_plugin_dir(addon_id)
+    if dest is None:
+        return {"ok":True,"installed":False}
+    try:
+        shutil.rmtree(dest)
+    except OSError as err:
+        return {"ok": False, "error": str(err)}
+    return {"ok": True,"installed":False}
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(STATIC_DIR), **kwargs)
@@ -488,6 +560,22 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         old_plugins = {}
         parsed = urlparse(self.path)
+        if parsed.path == "/api/addons":
+            length = int(self.headers.get("Content-Length","0") or 0)
+            body = self.rfile.read(length) if length > 0 else b"{}"
+            try:
+                raw = json.loads(body.decode("utf-8"))
+            except json.JSONDecodeError:
+                return self._json({"ok":False,"error":"bad json"})
+            if not isinstance(raw, dict):
+                return self._json({"ok":False,"error": "bad json"})
+            action = str(raw.get("action") or "").strip().lower()
+            addon_id = raw.get("id")
+            if action == "install":
+                return self._json(install_addon(addon_id))
+            if action == "remove":
+                return self._json(remove_addon(addon_id))
+            return self._json({"ok": False, "error": "bad action"})
         if parsed.path != "/api/control":
             self.send_error(404)
             return
