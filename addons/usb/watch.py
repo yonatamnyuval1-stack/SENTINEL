@@ -1,6 +1,7 @@
 import subprocess
 import threading
 from event import log_event
+from incident import maybe_usb_incident
 
 def _removable():
     found = {}
@@ -100,4 +101,5 @@ class Plugin:
                             volume=old,
                         )
                 self._seen = dict(now)
+                maybe_usb_incident()
             self._stop.wait(3)             
