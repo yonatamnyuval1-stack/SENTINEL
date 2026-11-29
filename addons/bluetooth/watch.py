@@ -1,0 +1,97 @@
+import subprocess
+import threading
+from event import log_event
+
+def _devices():
+    found = {}
+    try:
+        out = subprocess.check_output(
+            [
+                "powershell",
+                "-NoProfile",
+                "-Command",
+                "Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue | "
+                "ForEach-Object { $_.InstanceId + '|' + $_.FriendlyName + '|' + $_.status}",
+            ],
+            text=True,
+            encoding="utf-8",
+            errors="ignore",
+        )
+    except (OSError,subprocess.CalledProcessError):
+        return found
+    for line in out.splitlines():
+        line = line.strip()
+        if not line or "|" not in line:
+            continue
+        parts = line.split("|",2)
+        if len(parts) < 2:
+            continue
+        dev_id = parts[0].strip()
+        name = parts[1].strip() or dev_id
+        status = parts[2].strip() if len(parts) > 2 else ""
+        if not dev_id:
+            continue
+        found[dev_id] = name
+    return found
+
+class Plugin:
+    def __init__(self):
+        self._stop = threading.Event()
+        self._thread = None
+        self._warm = False
+        self._seen = {}
+
+    def setup(self):
+        self._stop.clear()
+        self._warm = False
+        self._seen = {}
+        if self._thread and self._thread.is_alive():
+            return 
+        self._thread = threading.Thread(target=self._loop, daemon=True)
+        self._thread.start()
+        log_event("system","bluetooth plugin is on",source="bluetooth")
+
+    def stop(self):
+        self._stop.set()
+        log_event("system","bluetooth plugin is off",source="bluetooth")
+
+    def _loop(self):
+        while not self._stop.is_set():
+            now = _devices()
+            if not self._warm:
+                self._seen = dict(now)
+                self._warm = True
+                if now:
+                    names = sorted(set(now.values()))
+                    log_event(
+                        "system",
+                        "bluetooth devices already present: " + ", ".join(names[:12]),
+                        source="bluetooth",
+                    )
+                else:
+                    log_event(
+                        "system",
+                        "bluetooth no devices seen",
+                        source= "bluetooth",
+                    )
+            else:
+                for dev_id,name in sorted(now.items(), key = lambda x: x[1].lower()):
+                    if dev_id not in self._seen:
+                        log_event(
+                            "alert",
+                            "bluetooth device showed up: " + name,
+                            source="bluetooth",
+                            device= name,
+                            instance=dev_id,
+                        )
+                for dev_id,name in sorted(self._seen.items(), key=lambda x: x[1].lower()):
+                    if dev_id not in now:
+                        log_event(
+                            "alert",
+                            "bluetooth device went away: "+name,
+                            source="bluetooth",
+                            device=name,
+                            instance=dev_id,
+                        )
+                self._seen = dict(now)
+            self._stop.wait(4)

@@ -1,0 +1,6 @@
+{
+    "id":"bluetooth",
+    "name": "Bluetooth",
+    "about":"watches bluetooth devices showing up or going away",
+    "version":"0.1"
+}
