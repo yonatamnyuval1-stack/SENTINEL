@@ -40,6 +40,81 @@ def _removable():
         found[letter]= name
     return found
 
+def _gb(raw):
+    try:
+        n= int(raw or 0)
+    except (TypeError,ValueError):
+        return ""
+    if n <= 0:
+        return ""
+    return str(round(n / (1024**3),1)) + "GB"
+
+def _drive_info(letter):
+    info = {"size":"", "fs":"","model":"","serial":""}
+    if not letter:
+        return info
+    try:
+        out = subprocess.check_output(
+            [
+                "wmic",
+                "logicaldisk",
+                "where",
+                "deviceID='" + letter + "'",
+                "get",
+                "size,FileSystem",
+                "/format:list",
+            ],
+            text=True,
+            encoding="utf-8",
+            errors="ignore",
+        )
+    except (OSError,subprocess.CalledProcessError):
+        out = ""
+    for line in out.splitlines():
+        line = line.strip()
+        low = line.lower()
+        if low.startswith("size="):
+            info["size"] = _gb(line.split("=",1)[1].strip())
+        if low.startswith("filesystem="):
+            info["fs"] = line.split("=",1)[1].strip()
+    try:
+        dout = subprocess.check_output(
+            [
+                "wmic",
+                "diskdrive",
+                "where",
+                "InterfaceType='USB'",
+                "get",
+                "Model,SerialNumber",
+                "/format:list",
+            ],
+            text=True,
+            encoding="utf-8",
+            errors="ignore",
+        )
+    except (OSError,subprocess.CalledProcessError):
+        return info
+    model = ""
+    serial = ""
+    for line in dout.splitlines():
+        line = line.strip()
+        low = line.lower()
+        if not line:
+            if model and not info["model"]:
+                info["model"] = model
+                info["serial"] = serial
+            model = ""
+            serial = ""
+            continue
+        if low.startswith("model="):
+            model = line.split("=",1)[1].strip()
+        if low.startswith("serialnumber="):
+            serial = line.split("=",1)[1].strip()
+    if model and not info["model"]:
+        info["model"] = model
+        info["serial"] = serial
+    return info
+
 class Plugin:
     def __init__(self):
         self._stop = threading.Event()
@@ -81,13 +156,25 @@ class Plugin:
             else:
                 for letter, name in sorted(now.items()):
                     if letter not in self._seen:
+                        extra = _drive_info(letter)
                         label = letter + ((" " + name) if name else "")
+                        bits = [label]
+                        if extra.get("size"):
+                            bits.append(extra["size"])
+                        if extra.get("fs"):
+                            bits.append(extra["fs"])
+                        if extra.get("model"):
+                            bits.append("model")
                         log_event(
                             "alert",
-                            "usb drive plugged in: " + label,
+                            "usb drive plugged in: " + ", ".join(bits),
                             source="usb",
                             drive=letter,
                             volume=name or "",
+                            size=extra.get("size") or "",
+                            fs= extra.get("fs") or "",
+                            model = extra.get("model") or "",
+                            serial = extra.get("serial") or "",
                         )
                 for letter in sorted(self._seen.keys()):
                     if letter not in now:
@@ -102,4 +189,4 @@ class Plugin:
                         )
                 self._seen = dict(now)
                 maybe_usb_incident()
-            self._stop.wait(3)             
+            self._stop.wait(3)
