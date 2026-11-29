@@ -3,6 +3,7 @@ import threading
 from event import log_event
 from incident import maybe_usb_incident
 import json
+import os
 from pathlib import Path
 DATA_DIR = Path(__file__).resolve().parents[2] / "agent" / "data"
 SEEN_FILE = DATA_DIR / "usb_seen.json"
@@ -153,6 +154,24 @@ def _mark_seen(serial,model,volume):
     _save_seen(seen)
     return again
 
+def _scan_root(letter):
+    hits = []
+    if not letter:
+        return hits
+    root = letter + "\\"
+    try:
+        names = os.listdir(root)
+    except OSError:
+        return hits
+    for name in names:
+        low = name.lower()
+        if low == "autorun.inf":
+            hits.append(name)
+            continue
+        if low.endswith(".exe") or low.endswith(".bat") or low.endswith(".cmd") or low.endswith(".js"):
+            hits.append(name)
+    return hits[:12]
+
 class Plugin:
     def __init__(self):
         self._stop = threading.Event()
@@ -228,6 +247,19 @@ class Plugin:
                                 volume=name or "",
                                 model = extra.get("model") or "",
                                 serial = extra.get("serial") or "",
+                            )
+                        bad = _scan_root(letter)
+                        if bad:
+                            log_event(
+                                "alert",
+                                "usb drive has odd files in root: "
+                                + letter
+                                + " "
+                                +", ".join(bad),
+                                source="usb",
+                                drive=letter,
+                                volume= name or "",
+                                files= ",".join(bad),
                             )
                 for letter in sorted(self._seen.keys()):
                     if letter not in now:
