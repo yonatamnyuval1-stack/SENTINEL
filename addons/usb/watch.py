@@ -2,6 +2,10 @@ import subprocess
 import threading
 from event import log_event
 from incident import maybe_usb_incident
+import json
+from pathlib import Path
+DATA_DIR = Path(__file__).resolve().parents[2] / "agent" / "data"
+SEEN_FILE = DATA_DIR / "usb_seen.json"
 
 def _removable():
     found = {}
@@ -115,6 +119,40 @@ def _drive_info(letter):
         info["serial"] = serial
     return info
 
+def _load_seen():
+    if not SEEN_FILE.exists():
+        return {}
+    try:
+        raw = json.loads(SEEN_FILE.read_text(encoding="utf-8"))
+    except (OSError,json.JSONDecodeError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    return raw
+
+def _save_seen(seen):
+    try:
+        DATA_DIR.mkdir(parents=True,exist_ok=True)
+        SEEN_FILE.write_text(
+            json.dumps(seen, ensure_ascii=False,indent=2) + "\n",
+            encoding="utf-8"
+        )
+    except OSError:
+        pass
+
+def _mark_seen(serial,model,volume):
+    serial = (serial or "").strip()
+    if not serial:
+        return False
+    seen = _load_seen()
+    again = serial in seen
+    seen[serial] = {
+        "model": model or "",
+        "volume": volume or ""
+    }
+    _save_seen(seen)
+    return again
+
 class Plugin:
     def __init__(self):
         self._stop = threading.Event()
@@ -164,7 +202,7 @@ class Plugin:
                         if extra.get("fs"):
                             bits.append(extra["fs"])
                         if extra.get("model"):
-                            bits.append("model")
+                            bits.append(extra["model"])
                         log_event(
                             "alert",
                             "usb drive plugged in: " + ", ".join(bits),
@@ -176,6 +214,21 @@ class Plugin:
                             model = extra.get("model") or "",
                             serial = extra.get("serial") or "",
                         )
+                        again = _mark_seen(
+                            extra.get("serial") or "",
+                            extra.get("model") or "",
+                            name or "",
+                        )
+                        if again:
+                            log_event(
+                                "alert",
+                                "usb drive came back: "+", ".join(bits),
+                                source="usb",
+                                drive=letter,
+                                volume=name or "",
+                                model = extra.get("model") or "",
+                                serial = extra.get("serial") or "",
+                            )
                 for letter in sorted(self._seen.keys()):
                     if letter not in now:
                         old = self._seen.get(letter) or ""
