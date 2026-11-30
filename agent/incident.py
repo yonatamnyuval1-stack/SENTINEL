@@ -27,6 +27,8 @@ def _tag(event):
         return "wifi"
     if src == "usb":
         return "usb"
+    if src == "bluetooth":
+        return "bluetooth"
     if src in ("correlation", "network_corr"):
         return "link"
     return ""
@@ -91,7 +93,7 @@ def _grab_window(window_seconds, pid=None, image=None):
             same = True
         if img and ev_img and (img == ev_img or (img_name and img_name in ev_img)):
             same = True
-        if tag in ("honey", "persistence", "link", "wifi", "usb"):
+        if tag in ("honey", "persistence", "link", "wifi", "usb","bluetooth"):
             same = True
         if not same:
             continue
@@ -235,4 +237,51 @@ def maybe_usb_incident():
         timeline = "\n".join(steps),
         window_seconds=180,
         source="incident",
+    )
+
+def maybe_bluetooth_incident():
+    key = "bluetooth"
+    now = time.time()
+    if now - _last_by_key.get(key, 0) < 60:
+        return None
+    if not EVENT_FILE.exists():
+        return None
+    try:
+        lines = EVENT_FILE.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    cutoff = now-180
+    events = []
+    for line in lines[-400:]:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if event.get("kind") != "alert":
+            continue
+        if _ts(event) < cutoff:
+            continue
+        if (event.get("source") or "") == "incident":
+            continue
+        if _tag(event) != "bluetooth":
+            continue
+        events.append(event)
+    if len(events) < 2:
+        return None
+    steps = []
+    for ev in events:
+        when = ev.get("time") or ""
+        steps.append(when + " "+ _line(ev))
+    title = "story: bluetooth"
+    _last_by_key[key] = now
+    return log_event(
+        "alert",
+        title,
+        related="bluetooth",
+        timeline = "\n".join(steps),
+        window_seconds = 180,
+        source= "incident",
     )

@@ -1,6 +1,7 @@
 import subprocess
 import threading
 from event import log_event
+from incident import maybe_bluetooth_incident
 
 def _devices():
     found = {}
@@ -94,4 +95,5 @@ class Plugin:
                             instance=dev_id,
                         )
                 self._seen = dict(now)
+            maybe_bluetooth_incident()
             self._stop.wait(4)
