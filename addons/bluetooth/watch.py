@@ -1,7 +1,11 @@
 import subprocess
 import threading
+import json
+from pathlib import Path
 from event import log_event
 from incident import maybe_bluetooth_incident
+DATA_DIR = Path(__file__).resolve().parents[2] / "agent" / "data"
+SEEN_FILE = DATA_DIR / "bluetooth_seen.json"
 
 def _devices():
     found = {}
@@ -34,6 +38,35 @@ def _devices():
             continue
         found[dev_id] = name
     return found
+
+def _load_seen():
+    if not SEEN_FILE.exists():
+        return {}
+    try:
+        raw = json.loads(SEEN_FILE.read_text(encoding="utf-8"))
+    except (OSError,json.JSONDecodeError):
+        return {}
+    return raw
+
+def _save_seen(seen):
+    try:
+        DATA_DIR.mkdir(parents=True,exist_ok=True)
+        SEEN_FILE.write_text(
+            json.dumps(seen, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+    except OSError:
+        pass
+
+def _mark_seen(instance,name):
+    instance = (instance or "").strip()
+    if not instance:
+        return False
+    seen = _load_seen()
+    again = instance in seen
+    seen[instance] = {"name": name or ""}
+    _save_seen(seen)
+    return again
 
 class Plugin:
     def __init__(self):
@@ -85,6 +118,15 @@ class Plugin:
                             device= name,
                             instance=dev_id,
                         )
+                        again = _mark_seen(dev_id,name)
+                        if again:
+                            log_event(
+                                "alert",
+                                "bluetooth device came back: " + name,
+                                source = "bluetooth",
+                                device=name,
+                                instance=dev_id,
+                            )
                 for dev_id,name in sorted(self._seen.items(), key=lambda x: x[1].lower()):
                     if dev_id not in now:
                         log_event(
