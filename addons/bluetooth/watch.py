@@ -7,6 +7,35 @@ from incident import maybe_bluetooth_incident
 DATA_DIR = Path(__file__).resolve().parents[2] / "agent" / "data"
 SEEN_FILE = DATA_DIR / "bluetooth_seen.json"
 
+def _keep_device(name, status, dev_id):
+    name = (name or "").strip()
+    status = (status or "").strip().lower()
+    dev_id = (dev_id or "").strip()
+    if not name or not dev_id:
+        return False
+    low = name.lower()
+    junk = (
+        "enumerator",
+        "service",
+        "protocol",
+        "generic attribute",
+        "profile",
+        "rfcomm",
+        "microsoft bluetooth",
+        "bluetooth adapter",
+        "radio",
+    )
+    for word in junk:
+        if word in low:
+            return False
+    if "bthle\\dev_" in dev_id.lower() or "bthenum\\{" in dev_id.lower():
+        return True
+    if "dev_" in dev_id.lower():
+        return True
+    if status in ("ok","") and len(name) <= 40:
+        return True
+    return False
+        
 def _devices():
     found = {}
     try:
@@ -35,6 +64,8 @@ def _devices():
         name = parts[1].strip() or dev_id
         status = parts[2].strip() if len(parts) > 2 else ""
         if not dev_id:
+            continue
+        if not _keep_device(name,status,dev_id):
             continue
         found[dev_id] = name
     return found
