@@ -4,7 +4,11 @@ import json
 from pathlib import Path
 from event import log_event
 from incident import maybe_bluetooth_incident
-DATA_DIR = Path(__file__).resolve().parents[2] / "agent" / "data"
+_here = Path(__file__).resolve().parent
+if _here.parent.name == "addons":
+    DATA_DIR = _here.parents[1] / "agent" / "data"
+else:
+    DATA_DIR = _here.parents[1] / "data"
 SEEN_FILE = DATA_DIR / "bluetooth_seen.json"
 
 def _keep_device(name, status, dev_id):

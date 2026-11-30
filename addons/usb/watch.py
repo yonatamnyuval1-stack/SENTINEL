@@ -5,7 +5,11 @@ from incident import maybe_usb_incident
 import json
 import os
 from pathlib import Path
-DATA_DIR = Path(__file__).resolve().parents[2] / "agent" / "data"
+_here = Path(__file__).resolve().parent
+if _here.parent.name == "addons":
+    DATA_DIR = _here.parents[1] / "agent" / "data"
+else:
+    DATA_DIR = _here.parents[1] / "data"
 SEEN_FILE = DATA_DIR / "usb_seen.json"
 
 def _removable():

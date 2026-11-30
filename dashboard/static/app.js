@@ -441,12 +441,57 @@ async function setPlugins(id,value) {
 }
 
 function renderPlugins() {
-  if (pluginsMeta) {
+  if (!pluginsData || !pluginsData.ok) {
+    if (pluginsMeta) {
+      pluginsMeta.classList.remove("hidden");
+      pluginsMeta.textContent = "no plugin data";
+    }
+    if (pluginsRows) pluginsRows.innerHTML = "";
+    return;
+  }
+  const items = pluginsData.items || [];
+  if (!items.length){
+    if (pluginsMeta){
+      pluginsMeta.classList.remove("hidden");
+      pluginsMeta.textContent = "no plugins installed yet.";
+    }
+    if (pluginsRows){
+      pluginsRows.innerHTML = 
+        '<div class="empty">use + to install an addon</div>';
+    }
+    return ;
+  }
+  if (pluginsMeta){
     pluginsMeta.classList.add("hidden");
     pluginsMeta.textContent = "";
   }
-    if (pluginsRows) pluginsRows.innerHTML = "";
-  }
+  if (!pluginsRows) return;
+  pluginsRows.innerHTML = items
+    .map((p) => {
+      return(
+        '<div class="control-row">' +
+        "<label>" +
+        '<input type="checkbox" data-plugin="' +
+        esc(p.id) +
+        '"' +
+        (p.on ? " checked" : "") + 
+        ">" +
+        esc(p.name || p.id) + 
+        "</label>" +
+        "<div>" + 
+        esc(p.about || "") +
+        (p.version ? " v"+esc(p.version) : "") +
+        "</div>" +
+        "</div>"
+      );
+    })
+    .join("");
+  pluginsRows.querySelectorAll("input[data-plugin]").forEach((el) => {
+    el.addEventListener("change", () => {
+      setPlugins(el.getAttribute("data-plugin"), el.checked);
+    })
+  });
+}
 
 function renderAddons(){
   if (!pluginsCatalogRows) return;
