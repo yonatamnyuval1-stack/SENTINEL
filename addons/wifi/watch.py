@@ -116,6 +116,31 @@ def _hosted_on():
         return parts[1].strip().lower().startswith("started")
     return False
 
+def _nearby_ssid():
+    names = set()
+    try:
+        out = subprocess.check_output(
+            ["netsh","wlan","show","networks","mode=bssid"],
+            text=True,
+            encoding="utf-8",
+            errors="ignore",
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return names
+    for line in out.splitlines():
+        line = line.strip()
+        if not line.lower().startswith("ssid"):
+            continue
+        if ":" not in line:
+            continue
+        key, val = line.split(":",1)
+        if "bssid" in key.lower():
+            continue
+        name = val.strip()
+        if name:
+            names.add(name)
+    return names
+
 def _hotspot_on():
     try:
         out = subprocess.check_output(
@@ -154,6 +179,7 @@ class Plugin:
         self._weak_cipher = set()
         self._hosted = None
         self._hotspot = None
+        self._nearby = None
 
     def setup(self):
         self._stop.clear()
@@ -166,6 +192,7 @@ class Plugin:
         self._weak_cipher = set()
         self._hosted = None
         self._hotspot = None
+        self._nearby = None
         if self._thread and self._thread.is_alive():
             return 
         self._thread = threading.Thread(target=self._loop, daemon=True)
@@ -303,5 +330,23 @@ class Plugin:
                         source="wifi",
                     )
                 self._hotspot = hotspot
+            near = _nearby_ssid()
+            if self._nearby is None:
+                self._nearby = near
+                if near:
+                    log_event(
+                        "system",
+                        "wifi nearby networks: " + ", ".join(sorted(near)[:12]),
+                        source="wifi",
+                    )
+            else:
+                for name in sorted(near - self._nearby):
+                    log_event(
+                        "alert",
+                        "wifi nearby networks showed up: "+ name,
+                        source= "wifi",
+                        ssid=name,
+                    )
+                self._nearby = near
             maybe_wifi_incident()
             self._stop.wait(8)
