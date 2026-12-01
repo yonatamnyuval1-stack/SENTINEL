@@ -20,6 +20,10 @@ files watches specific files you pick (like hosts) and alerts if they change.
 incidents just puts related alerts in one place when a few happen close together.
 the dashboard shows the alerts and lets you turn stuff on/off on the control page.
 defend is the mode that actually does things on the computer, like killing a process. its off by default, you can turn it on in settings.
+plugins are optional watchers you install from the catalog on the plugins page.
+they copy from addons/ into agent/ plugins, and also you can turn them on/off
+right now there's few wireless addons(more will be added in the next version)
+after you install or uninstall a plugin you'll need to restart the agent sometimes so it picks that up.
 
 ## built in
 
@@ -28,7 +32,8 @@ some libraries from requirements.txt
 ahh, yes, and it's 100% local 
 
 ## how to run
-easiest way: download SENTINEL_0.1.0.exe from Releases, install it, then open SENTINEL from the start menu. it starts the agent + dashboard.
+easiest way: download SENTINEL_0.2.0.exe from Releases, install it, then open SENTINEL from the start menu. it starts the agent + dashboard.
+to add optional watchers open Plugins in the dashboard, hit +, install what you want, then restart the agent.
 if you want to build the installer again you need NSIS and pynsist, then:
 python -m nsist installer.cfg
 it shows up in build/nsis/
@@ -54,5 +59,5 @@ MIT
 
 this is windows only.
 defend starts off on purpose, turn it on from the control page if you want it to actually kill/block stuff.
-network can get loud at first with normal apps (browser, cursor, etc).
+network can get loud at first with normal apps.
 some parts (audit / firewall) work better if you run the agent as admin.

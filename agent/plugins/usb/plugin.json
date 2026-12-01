@@ -1,6 +1,0 @@
-{
-    "id":"usb",
-    "name":"USB",
-    "about":"watches removable drives being plugged in or removed",
-    "version": "0.1"
-}
