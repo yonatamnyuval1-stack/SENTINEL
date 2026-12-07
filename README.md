@@ -32,7 +32,7 @@ some libraries from requirements.txt
 ahh, yes, and it's 100% local 
 
 ## how to run
-easiest way: download SENTINEL_0.2.0.exe from Releases, install it, then open SENTINEL from the start menu. it starts the agent + dashboard.
+easiest way: download SENTINEL_0.2.1.exe from Releases, install it, then open SENTINEL from the start menu. it starts the agent + dashboard.
 to add optional watchers open Plugins in the dashboard, hit +, install what you want, then restart the agent.
 if you want to build the installer again you need NSIS and pynsist, then:
 python -m nsist installer.cfg
